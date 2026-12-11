@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Claude · Nav Hub</title>
+<meta name="theme-color" content="#0b1220">
+<link rel="icon" href="icon.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1220;color:#e8eefc;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;height:100vh;overflow:hidden}
+@supports (height:100dvh){body{height:100dvh}}
+#top{flex:0 0 auto;display:flex;align-items:center;gap:8px;padding:6px 10px;background:#111a2e;height:60px}
+#top h1{margin:0;font-size:22px;flex:1;letter-spacing:.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ctl{flex:0 0 auto;height:46px;min-width:56px;padding:0 14px;border:0;border-radius:12px;background:#243252;color:#fff;font-size:22px;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.ctl:active{filter:brightness(1.25)}
+.ctl.on{background:#d9774f;color:#111}
+#chat{flex:1 1 auto;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:12px 14px}
+.msg{width:fit-content;max-width:min(900px,94%);margin:10px 0;padding:12px 18px;border-radius:18px;font-size:22px;line-height:1.45;overflow-wrap:anywhere}
+.msg p{margin:0 0 .6em}.msg p:last-child,.msg ul:last-child,.msg ol:last-child{margin-bottom:0}
+.msg ul,.msg ol{margin:.2em 0 .6em;padding-left:1.4em}
+.msg h4{margin:.4em 0 .3em;font-size:1.05em}
+.msg code{background:#0b1220;padding:1px 6px;border-radius:6px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.9em}
+.msg pre{background:#0b1220;padding:12px;border-radius:12px;overflow-x:auto;margin:.4em 0}
+.msg pre code{padding:0;background:none}
+.u{background:#243252;margin-left:auto;white-space:pre-wrap}
+.a{background:#16213a;border-left:6px solid #d9774f}
+.a.wait::after{content:"▍";animation:bl 1s steps(2) infinite;color:#d9774f}
+@keyframes bl{50%{opacity:0}}
+.err{background:#4a1a1f;color:#ffd7db;border-left:6px solid #fb7185;white-space:pre-wrap}
+#empty{margin:6vh auto 0;max-width:760px;text-align:center;color:#9fb2d8}
+#empty .big{font-size:26px;margin-bottom:6px;color:#e8eefc}
+#chips{display:flex;flex-wrap:wrap;gap:12px;justify-content:center;margin-top:22px}
+.chip{border:0;border-radius:16px;background:#1b2a4a;color:#e8eefc;font-size:20px;padding:14px 20px;-webkit-tap-highlight-color:transparent}
+.chip:active{filter:brightness(1.3)}
+#bar{flex:0 0 auto;display:flex;gap:10px;align-items:flex-end;padding:10px;background:#111a2e}
+#in{flex:1;min-height:60px;max-height:34vh;resize:none;padding:14px 16px;border-radius:14px;border:1px solid #2c3d63;background:#0e1730;color:#fff;font:22px/1.3 system-ui,sans-serif}
+#send{height:60px;min-width:110px;font-size:22px;font-weight:700;background:#d9774f;color:#1a0d06}
+#send.stop{background:#b3261e;color:#fff}
+#mic,#spk{height:60px;min-width:60px}
+#modal{position:fixed;inset:0;background:rgba(0,0,0,.65);display:none;align-items:center;justify-content:center;z-index:20;padding:12px}
+#box{background:#16213a;border-radius:16px;padding:20px;width:min(560px,100%);max-height:94%;overflow:auto}
+#box h3{margin:0 0 10px;font-size:22px}
+#box label{display:block;font-size:15px;color:#9fb2d8;margin:14px 0 4px}
+#box input[type=password],#box select{width:100%;padding:14px;border-radius:10px;border:1px solid #2c3d63;background:#0e1730;color:#fff;font-size:18px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:14px}
+.btn{padding:14px 18px;border:0;border-radius:10px;background:#243252;color:#fff;font-size:17px}
+.btn.p{background:#d9774f;color:#1a0d06;font-weight:700}.btn.d{background:#b3261e}
+.hint{font-size:14px;color:#7f93bb;margin-top:8px;line-height:1.4}
+#toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#243252;color:#fff;padding:12px 20px;border-radius:12px;font-size:18px;display:none;z-index:30}
+</style>
+</head>
+<body>
+<div id="top">
+ <a class="ctl" href="../index.html" title="Volver al Hub">←</a>
+ <h1>Claude</h1>
+ <button class="ctl" id="bNew" title="Conversación nueva">＋ Nueva</button>
+ <button class="ctl" id="bSet" title="Ajustes">⚙</button>
+</div>
+<div id="chat"></div>
+<div id="bar">
+ <button class="ctl" id="mic" title="Dictar" style="display:none">🎤</button>
+ <textarea id="in" rows="1" placeholder="Escribe aquí…" autocomplete="off" autocapitalize="sentences"></textarea>
+ <button class="ctl" id="spk" title="Leer respuestas en voz alta" style="display:none">🔊</button>
+ <button class="ctl" id="send">Enviar</button>
+</div>
+
+<div id="modal"><div id="box">
+ <h3>Ajustes de Claude</h3>
+ <label>Clave de la API de Anthropic <span id="keyInfo"></span></label>
+ <input type="password" id="fk" placeholder="sk-ant-..." autocomplete="off" autocapitalize="off" autocorrect="off" spellcheck="false">
+ <label>Modelo</label>
+ <select id="fm"></select>
+ <div class="row"><button class="btn p" id="fok">Guardar</button><button class="btn" id="fcan">Cancelar</button><button class="btn d" id="fdel">Borrar clave</button></div>
+ <div class="hint">La clave se guarda solo en este navegador (localStorage), nunca en el repo. Usa una clave exclusiva para el coche, con límite de gasto bajo, y bórrala si vendes o prestas el Tesla.</div>
+ <div class="hint">La API se paga aparte de la suscripción a Claude: necesita crédito en console.anthropic.com.</div>
+ <div class="hint">Atajo para no teclear la clave en el coche: abre esta página con <b>#key=TU_CLAVE</b> al final de la dirección; la guarda y la quita de la barra.</div>
+</div></div>
+<div id="toast"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const K_KEY='navhub.claude.key',K_CFG='navhub.claude.cfg',K_CHAT='navhub.claude.chat';
+const MODELS=[['claude-haiku-5-5','Haiku 5.5 · rápido y barato'],['claude-sonnet-5-5','Sonnet 5.5 · equilibrado'],['claude-opus-5-5','Opus 5.5 · el más capaz']];
+const CHIPS=['Resume en 3 líneas lo que te pegue','Tradúceme algo al inglés','Ayúdame a redactar un mensaje','Cuéntame un dato curioso'];
+const MAX_CTX=20,MAX_KEEP=40;
+const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
+let cfg={model:'claude-haiku-5-5',speak:false};
+try{Object.assign(cfg,JSON.parse(ls.get(K_CFG)||'{}')||{})}catch(e){}
+if(!MODELS.some(m=>m[0]===cfg.model))cfg.model=MODELS[0][0];
+let msgs=[];try{const s=JSON.parse(ls.get(K_CHAT)||'[]');if(Array.isArray(s))msgs=s.filter(m=>m&&(m.role==='user'||m.role==='assistant')&&typeof m.content==='string')}catch(e){}
+let busy=false,ctrl=null,errText='';
+
+function system(){
+  const hoy=new Date().toLocaleDateString('es-ES',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+  return 'Eres Claude, usado desde la pantalla táctil de un coche aparcado. Responde en español salvo que te pidan otro idioma. '
+   +'Sé breve y claro: respuestas cortas, sin tablas ni formato complejo; usa listas cortas solo si ayudan. '
+   +'No tienes acceso a internet ni a datos en tiempo real (tráfico, tiempo, noticias): si algo depende de eso, dilo. Hoy es '+hoy+'.';
+}
+function toast(t){const e=$('toast');e.textContent=t;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+function esc(s){return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function md(s){
+  return s.split('```').map((p,i)=>{
+    if(i%2){const nl=p.indexOf('\n');const code=(nl>=0&&/^[\w+#.-]*$/.test(p.slice(0,nl).trim()))?p.slice(nl+1):p;return '<pre><code>'+esc(code.replace(/\n$/,''))+'</code></pre>'}
+    const out=[];let list='';const close=()=>{if(list){out.push('</'+list+'>');list=''}};
+    esc(p).replace(/`([^`\n]+)`/g,'<code>$1</code>').replace(/\*\*([^*\n]+)\*\*/g,'<b>$1</b>').split('\n').forEach(ln=>{
+      let m;
+      if((m=ln.match(/^\s*[-*•]\s+(.*)/))){if(list!=='ul'){close();out.push('<ul>');list='ul'}out.push('<li>'+m[1]+'</li>');return}
+      if((m=ln.match(/^\s*\d+[.)]\s+(.*)/))){if(list!=='ol'){close();out.push('<ol>');list='ol'}out.push('<li>'+m[1]+'</li>');return}
+      close();
+      if((m=ln.match(/^#{1,6}\s+(.*)/))){out.push('<h4>'+m[1]+'</h4>');return}
+      if(ln.trim())out.push('<p>'+ln+'</p>');
+    });
+    close();return out.join('');
+  }).join('');
+}
+const chat=$('chat');
+function nearBottom(){return chat.scrollHeight-chat.scrollTop-chat.clientHeight<120}
+function toBottom(){chat.scrollTop=chat.scrollHeight}
+function bubble(m,last){
+  const d=document.createElement('div');
+  if(m.role==='user'){d.className='msg u';d.textContent=m.content}
+  else{d.className='msg a'+(busy&&last?' wait':'');d.innerHTML=md(m.content)}
+  return d;
+}
+function render(){
+  chat.textContent='';
+  if(!msgs.length&&!errText){
+    const e=document.createElement('div');e.id='empty';
+    e.innerHTML='<div class="big">¿En qué te ayudo?</div><div>Mejor con el coche parado.</div>';
+    const c=document.createElement('div');c.id='chips';
+    CHIPS.forEach(t=>{const b=document.createElement('button');b.className='chip';b.textContent=t;b.onclick=()=>{$('in').value=t;$('in').focus();autosize()};c.appendChild(b)});
+    e.appendChild(c);chat.appendChild(e);
+  }
+  msgs.forEach((m,i)=>chat.appendChild(bubble(m,i===msgs.length-1)));
+  if(errText){const d=document.createElement('div');d.className='msg err';d.textContent=errText;chat.appendChild(d)}
+  toBottom();
+}
+let raf=0;
+function paintLast(){ // durante el streaming: solo repinta la última burbuja
+  if(raf)return;raf=requestAnimationFrame(()=>{raf=0;const el=chat.lastElementChild;const m=msgs[msgs.length-1];if(!el||!m||!el.classList.contains('a'))return;
+    const nb=nearBottom();el.innerHTML=md(m.content);if(nb)toBottom()})
+}
+function persist(){ls.set(K_CHAT,JSON.stringify(msgs.slice(-MAX_KEEP)))}
+function setBusy(b){busy=b;const s=$('send');s.textContent=b?'■ Parar':'Enviar';s.classList.toggle('stop',b)}
+function autosize(){const t=$('in');t.style.height='auto';t.style.height=Math.min(t.scrollHeight,Math.round(innerHeight*.34))+'px'}
+function context(){
+  let a=msgs.filter(m=>m.content.trim()).slice(-MAX_CTX);
+  while(a.length&&a[0].role!=='user')a.shift();
+  return a.map(m=>({role:m.role,content:m.content}));
+}
+async function apiError(r){
+  let msg='';try{const j=await r.json();msg=(j&&j.error&&j.error.message)||''}catch(e){}
+  const base={401:'Clave API no válida (401). Revísala en ⚙.',403:'Sin permiso con esta clave (403).',404:'Modelo no encontrado (404). Cambia de modelo en ⚙.',413:'Mensaje demasiado largo (413).',429:'Demasiadas peticiones (429). Espera un momento.',529:'Anthropic está saturado (529). Reintenta en unos segundos.'}[r.status];
+  const low=/credit balance/i.test(msg)?'\nNo hay crédito en la API: recarga en console.anthropic.com (es aparte de la suscripción a Claude).':'';
+  return new Error((base||('Error '+r.status))+(msg&&r.status!==401?'\n'+msg:'')+low);
+}
+function handleEvent(raw,am){
+  const line=raw.split('\n').find(l=>l.startsWith('data:'));if(!line)return;
+  let j;try{j=JSON.parse(line.slice(5).trim())}catch(e){return}
+  if(j.type==='content_block_delta'&&j.delta&&j.delta.type==='text_delta'){am.content+=j.delta.text;paintLast()}
+  else if(j.type==='message_delta'&&j.delta&&j.delta.stop_reason==='max_tokens'){am.content+='\n\n(Respuesta cortada por longitud. Pídeme que continúe.)';paintLast()}
+  else if(j.type==='error'){throw new Error((j.error&&j.error.message)||'Error del servidor')}
+}
+async function send(){
+  if(busy){if(ctrl)ctrl.abort();return}
+  const txt=$('in').value.trim();if(!txt)return;
+  const key=ls.get(K_KEY);if(!key){openSet();toast('Primero pon la clave de la API');return}
+  stopSpeak();errText='';
+  $('in').value='';autosize();
+  msgs.push({role:'user',content:txt});const am={role:'assistant',content:''};msgs.push(am);
+  setBusy(true);render();ctrl=new AbortController();let ok=false;
+  try{
+    const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctrl.signal,
+      headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+      body:JSON.stringify({model:cfg.model,max_tokens:1024,system:system(),stream:true,messages:context()})});
+    if(!r.ok)throw await apiError(r);
+    if(r.body&&r.body.getReader){
+      const rd=r.body.getReader(),dec=new TextDecoder();let buf='';
+      for(;;){const x=await rd.read();if(x.done)break;buf+=dec.decode(x.value,{stream:true}).replace(/\r\n/g,'\n');
+        let i;while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);handleEvent(ev,am)}}
+      if(buf.trim())handleEvent(buf,am);
+    }else{ // navegador sin streaming: pide la respuesta entera
+      const r2=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal:ctrl.signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},
+        body:JSON.stringify({model:cfg.model,max_tokens:1024,system:system(),messages:context()})});
+      if(!r2.ok)throw await apiError(r2);const j=await r2.json();am.content=(j.content||[]).map(c=>c.text||'').join('');
+    }
+    ok=true;
+  }catch(e){
+    if(e.name!=='AbortError'){errText=(e instanceof TypeError)?'No se pudo conectar con Anthropic. Revisa la conexión del coche.':e.message}
+  }finally{
+    setBusy(false);ctrl=null;
+    if(!am.content.trim()){ // nada que guardar: deshace el turno y devuelve el texto al cuadro
+      msgs.splice(msgs.indexOf(am),1);const u=msgs.pop();if(u&&!$('in').value)$('in').value=u.content;autosize();
+    }
+    persist();render();
+    if(ok&&cfg.speak)speak(am.content);
+  }
+}
+// ---- voz
+function speak(t){try{stopSpeak();const u=new SpeechSynthesisUtterance(t.replace(/[`*#]/g,''));u.lang='es-ES';speechSynthesis.speak(u)}catch(e){}}
+function stopSpeak(){try{if('speechSynthesis' in window)speechSynthesis.cancel()}catch(e){}}
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let rec=null;
+if(SR){$('mic').style.display='';$('mic').onclick=()=>{
+  if(rec){rec.stop();return}
+  try{rec=new SR();rec.lang='es-ES';rec.interimResults=true;const base=$('in').value;$('mic').classList.add('on');
+    rec.onresult=e=>{let s='';for(const r of e.results)s+=r[0].transcript;$('in').value=(base?base+' ':'')+s;autosize()};
+    rec.onerror=e=>toast('Micrófono no disponible: '+e.error);
+    rec.onend=()=>{rec=null;$('mic').classList.remove('on')};rec.start()}catch(e){rec=null;$('mic').classList.remove('on');toast('Micrófono no disponible')}}}
+if('speechSynthesis' in window){const b=$('spk');b.style.display='';const p=()=>{b.classList.toggle('on',!!cfg.speak);b.textContent=cfg.speak?'🔊':'🔈'};p();
+  b.onclick=()=>{cfg.speak=!cfg.speak;ls.set(K_CFG,JSON.stringify(cfg));if(!cfg.speak)stopSpeak();p()}}
+// ---- ajustes
+$('fm').append(...MODELS.map(m=>{const o=document.createElement('option');o.value=m[0];o.textContent=m[1];return o}));
+function openSet(){const k=ls.get(K_KEY);$('fk').value='';$('keyInfo').textContent=k?'(guardada …'+k.slice(-4)+')':'(sin clave)';$('fm').value=cfg.model;$('modal').style.display='flex'}
+function closeSet(){$('modal').style.display='none'}
+$('bSet').onclick=openSet;$('fcan').onclick=closeSet;
+$('fok').onclick=()=>{const k=$('fk').value.trim();if(k){if(!/^sk-ant-/.test(k)&&!confirm('La clave no empieza por sk-ant-. ¿Guardarla igualmente?'))return;ls.set(K_KEY,k)}
+  cfg.model=$('fm').value;ls.set(K_CFG,JSON.stringify(cfg));closeSet();toast(k?'Clave guardada':'Ajustes guardados')};
+$('fdel').onclick=()=>{ls.del(K_KEY);closeSet();toast('Clave borrada')};
+$('bNew').onclick=()=>{if(busy&&ctrl)ctrl.abort();stopSpeak();msgs=[];errText='';persist();render();$('in').focus()};
+$('send').onclick=send;
+$('in').addEventListener('input',autosize);
+$('in').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.isComposing){e.preventDefault();send()}});
+// ---- clave por la dirección: ...claude/#key=sk-ant-...
+(function(){const m=location.hash.match(/[#&]key=([^&]+)/);if(!m)return;
+  try{ls.set(K_KEY,decodeURIComponent(m[1]).trim());history.replaceState(null,'',location.pathname+location.search);setTimeout(()=>toast('Clave guardada'),300)}catch(e){}})();
+render();
+if(!ls.get(K_KEY))setTimeout(()=>{if(!msgs.length)toast('Pulsa ⚙ para poner tu clave de la API')},600);
+</script>
+</body>
+</html>
